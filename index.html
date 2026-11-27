@@ -334,7 +334,7 @@ html,body{height:100%;overflow:hidden;font-family:'Zen Maru Gothic',sans-serif;b
       </div>
       <div id="boostBanner" style="display:none"></div>
       <div class="cg" id="cg"></div>
-      <div class="nw hidden" id="nw">😿 きぶんが下がってるにゃ…お話ししてよ！放置4日で逃げちゃうにゃ！</div>
+      <div class="nw hidden" id="nw">😿 きぶんが下がってるにゃ…お話ししてよ！</div>
       <div id="escBox"></div>
       <div class="hi" id="hi"></div>
     </div>
@@ -519,6 +519,7 @@ function catImg(cat){
 }
 const T3D=DEMO?3*60*1000:3*24*60*60*1000;
 const TNEG=DEMO?4*60*1000:4*24*60*60*1000; // 4日で逃げる
+const FLEE_ENABLED=false; // 放置で猫が逃げる機能（OFF）
 const TTV=DEMO?15*1000:6*60*60*1000;
 const CNAMES=['みけ','くろ','しろ','ちゃ','とら','そら','もも','はな','こむぎ','きな'];
 
@@ -968,29 +969,60 @@ function schedTravel(id){
   if(cat){cat.travelStartTs=Date.now();save();}
 }
 
+const GIFTS=[
+  ['souvenir','🎁','お土産に','ご当地キーホルダー🔑'],
+  ['souvenir','🎁','お土産に','温泉まんじゅう♨️'],
+  ['souvenir','🎁','お土産に','木彫りのくま🐻'],
+  ['souvenir','🎁','お土産に','ご当地ステッカー🏷️'],
+  ['souvenir','🎁','お土産に','きれいな貝がら🐚'],
+  ['fish','🐟','','お魚🐟'],
+  ['fish','🐟','','おっきなお魚🐠'],
+  ['mouse','🐭','','ネズミ🐭'],
+  ['bug','🐛','','虫🐛'],
+  ['bug','🐛','','バッタ🦗'],
+  ['bug','🐛','','カブトムシ🪲']
+];
+function giftLine(catName){
+  const g=GIFTS[Math.floor(Math.random()*GIFTS.length)];
+  const t=g[0];
+  let l;
+  if(t==='souvenir') l=catName+'「ただいまじゃ！お土産に'+g[3]+'を持ってきたのじゃ🎁」';
+  else if(t==='fish') l=catName+'「ただいまじゃ！'+g[3]+'をとってきたぞ！プレゼントじゃ✨」';
+  else if(t==='mouse') l=catName+'「ただいまじゃ！'+g[3]+'をつかまえたぞ！プレゼントじゃ✨」';
+  else l=catName+'「ただいまじゃ！'+g[3]+'をとってきたぞ！プレゼントじゃ✨」';
+  return {text:l,item:g[3]};
+}
+
 function doTravel(id){
   const cat=cats.find(c=>c.id===id);
   if(!cat||!cat.traveling)return;
   const rem=SP.filter(s=>!album.find(a=>a.sid===s.i));
-  if(!rem.length){cat.traveling=false;save();checkClear();return;}
-  const spot=rem[Math.floor(Math.random()*rem.length)];
-  album.push({sid:spot.i,cat:cat.name,ts:Date.now()});
-  const tMsg={s:'__T__',catName:cat.name,spot,ts:Date.now()};
-  knownMsgKeys.add(tMsg.ts+'_'+tMsg.s);
-  msgs.push(tMsg);
-  pushMsg(tMsg);
-  saveState();
-  renderMsgs();
-  if(curTab!=='C'){chatU++;updateBadges();}
-  if(curTab!=='A'){albumU++;updateBadges();}
-  updateAlbum();
-  notify('📸 '+cat.name+' から写真が届いた！('+album.length+'/100)');
-  if(album.length>=100){checkClear();return;}
-
-  // 帰還→次のにゃおうがランダム出発
+  let gotPhoto=false;
+  if(rem.length){
+    const spot=rem[Math.floor(Math.random()*rem.length)];
+    album.push({sid:spot.i,cat:cat.name,ts:Date.now()});
+    const tMsg={s:'__T__',catName:cat.name,spot,ts:Date.now()};
+    knownMsgKeys.add(tMsg.ts+'_'+tMsg.s);
+    msgs.push(tMsg);
+    pushMsg(tMsg);
+    renderMsgs();
+    if(curTab!=='C'){chatU++;updateBadges();}
+    if(curTab!=='A'){albumU++;updateBadges();}
+    updateAlbum();
+    notify('📸 '+cat.name+' から写真が届いた！('+album.length+'/100)');
+    gotPhoto=true;
+  }
+  // 帰還
   cat.traveling=false;
-  save();
-  catType(cat.name+'「ただいまじゃ！次は誰が行くかにゃ〜」',400,cat.name);
+  saveState();
+  if(album.length>=100&&gotPhoto&&!state.clearShown){state.clearShown=true;save();checkClear();}
+
+  // お土産（ランダム：お土産・魚・ネズミ・虫）
+  const gift=giftLine(cat.name);
+  setTimeout(()=>{
+    catType(gift.text,400,cat.name);
+    notify('🎁 '+cat.name+' が'+gift.item+'を持って帰ってきた！');
+  },1500);
   // 少し間を置いて次の猫が出発
   setTimeout(()=>checkTravel(),3000);
 }
@@ -1042,7 +1074,7 @@ function checkNeglect(){
   }
 
   // 放置4日で猫が逃げる
-  if(since>TNEG){
+  if(FLEE_ENABLED&&since>TNEG){
     const stay=cats.filter(c=>!c.traveling);
     if(stay.length>0){
       const f=stay[Math.floor(Math.random()*stay.length)];
