@@ -220,6 +220,21 @@ html,body{height:100%;overflow:hidden;font-family:'Zen Maru Gothic',sans-serif;b
 /* BILLIARDS GAME */
 #billiardsGame{position:fixed;inset:0;z-index:50;background:linear-gradient(160deg,#1a1a2e,#16213e);display:none;flex-direction:column;align-items:center;overflow:hidden;}
 #billiardsGame.show{display:flex;}
+#nadeGame{position:fixed;inset:0;z-index:50;background:linear-gradient(160deg,#ffe9d6,#ffd1dc);display:none;flex-direction:column;align-items:center;overflow:hidden;color:#5a3a2a;}
+#nadeGame.show{display:flex;}
+#nadeGame .nd-head{width:100%;display:flex;justify-content:space-between;align-items:center;padding:14px 16px;font-weight:bold;font-size:17px;}
+#nadeGame .nd-close{border:none;background:#ffffffaa;border-radius:50%;width:34px;height:34px;font-size:16px;}
+#nadeGame .nd-hint{font-size:12px;padding:0 16px;text-align:center;opacity:.85;}
+#nadeGame .nd-bars{width:86%;max-width:340px;margin-top:10px;}
+#nadeGame .nd-bar{height:16px;border-radius:8px;background:#ffffff99;overflow:hidden;}
+#nadeGame .nd-fill{height:100%;width:0%;background:linear-gradient(90deg,#ffb3c6,#ff6f91);transition:width .1s;}
+#nadeGame .nd-meta{display:flex;justify-content:space-between;font-size:13px;margin:4px 2px 0;}
+#nadeBox{position:relative;width:min(78vw,320px);height:min(78vw,320px);margin-top:14px;border-radius:28px;background:#fff8f0;box-shadow:0 8px 24px #0002;touch-action:none;user-select:none;-webkit-user-select:none;overflow:hidden;}
+#nadeBox img,#nadeBox .nd-emoji{width:100%;height:100%;object-fit:cover;pointer-events:none;display:flex;align-items:center;justify-content:center;font-size:120px;}
+#nadeBox .nd-zone{position:absolute;left:0;right:0;font-size:11px;padding:3px 8px;pointer-events:none;background:#ffffff66;}
+#nadeBox .nd-z1{top:0;} #nadeBox .nd-z3{bottom:0;background:#ff8a8a66;}
+#nadeGame .nd-say{margin-top:12px;min-height:44px;font-size:15px;font-weight:bold;text-align:center;padding:0 16px;}
+#nadeGame .nd-start{margin-top:6px;border:none;border-radius:20px;padding:10px 26px;font-size:15px;color:#fff;background:linear-gradient(135deg,#F4A261,#E76F51);}
 .bg-header{width:100%;padding:14px 20px 8px;display:flex;justify-content:space-between;align-items:center;flex-shrink:0;}
 .bg-title{font-size:15px;font-weight:900;color:#fff;}
 .bg-close{background:none;border:none;color:#fff;font-size:22px;cursor:pointer;padding:4px;}
@@ -331,6 +346,7 @@ html,body{height:100%;overflow:hidden;font-family:'Zen Maru Gothic',sans-serif;b
         <button class="jarashi-btn" id="jarashiBtn">🎋 あそぶ</button>
         <button class="jarashi-btn" id="jarashiPracticeBtn" style="background:linear-gradient(135deg,#B0C4DE,#89A8C8);">🎋 練習</button>
         <button class="jarashi-btn" id="billiardsBtn" style="background:linear-gradient(135deg,#9B8EC4,#7B6EA4);">🎱 ビリヤード</button>
+        <button class="jarashi-btn" id="nadeBtn" style="background:linear-gradient(135deg,#F7A8B8,#E07A9B);">🐾 猫撫</button>
       </div>
       <div id="boostBanner" style="display:none"></div>
       <div class="cg" id="cg"></div>
@@ -412,6 +428,22 @@ html,body{height:100%;overflow:hidden;font-family:'Zen Maru Gothic',sans-serif;b
       <button class="ng-result-btn" id="ngResultBtn">とじる</button>
     </div>
   </div>
+</div>
+<!-- NADE GAME -->
+<div id="nadeGame">
+  <div class="nd-head"><div>🐾 猫撫シミュレーター</div><button class="nd-close" id="ndClose">✕</button></div>
+  <div class="nd-hint">ゆっくり、やさしくなでてごきげんMAXにするにゃ！<br>30秒後（または満タン）のゲージで、きぶん・なかよしが+1〜+5もらえるにゃ<br>はやくこすると嫌がる／おなか・しっぽはNG／あたま・あごが大好き</div>
+  <div class="nd-bars">
+    <div class="nd-bar"><div class="nd-fill" id="ndFill"></div></div>
+    <div class="nd-meta"><span id="ndMood">😺</span><span id="ndTime">30</span></div>
+  </div>
+  <div id="nadeBox">
+    <div id="ndImgWrap" style="width:100%;height:100%"></div>
+    <div class="nd-zone nd-z1">あたま・あご ◎</div>
+    <div class="nd-zone nd-z3">おなか・しっぽ ✕</div>
+  </div>
+  <div class="nd-say" id="ndSay">スタートを押してね</div>
+  <button class="nd-start" id="ndStart">▶ スタート</button>
 </div>
 <!-- BILLIARDS GAME -->
 <div id="billiardsGame">
@@ -2350,6 +2382,103 @@ function initBilliardsListeners(){
   });
   document.getElementById('billiardsBtn').addEventListener('click',startBilliards);
 }
+
+// ══ 猫撫シミュレーター ══
+const ND_KEY='nk3_nade';
+let ndRunning=false,ndGauge=0,ndTimeLeft=30,ndTimer=null,ndCat=null,ndDown=false,ndLast=null;
+function ndToday(){return new Date().toISOString().slice(0,10);}
+function ndPointsToday(){try{const v=(localStorage.getItem(ND_KEY)||'').split(':');return v[0]===ndToday()?(parseInt(v[1])||0):0;}catch(e){return 0;}}
+function ndRewarded(){return ndPointsToday()>=5;}
+function ndScore(g){return g>=100?5:g>=80?4:g>=60?3:g>=40?2:1;}
+function ndSay(t){document.getElementById('ndSay').textContent=t;}
+function ndRender(){
+  document.getElementById('ndFill').style.width=Math.max(0,Math.min(100,ndGauge))+'%';
+  document.getElementById('ndTime').textContent=Math.ceil(ndTimeLeft)+'s';
+  document.getElementById('ndMood').textContent=ndGauge>=80?'😻':ndGauge>=50?'😸':ndGauge>=20?'😺':'😐';
+}
+function openNade(){
+  const pool=cats.filter(c=>!c.traveling);
+  ndCat=pool.length?pool[Math.floor(Math.random()*pool.length)]:cats[0];
+  if(!ndCat)return;
+  const w=document.getElementById('ndImgWrap');w.innerHTML='';
+  const url=catImg(ndCat);
+  if(url){const im=document.createElement('img');im.src=url;w.appendChild(im);}
+  else{const d=document.createElement('div');d.className='nd-emoji';d.textContent=stOf(ndCat).e;w.appendChild(d);}
+  ndGauge=0;ndTimeLeft=30;ndRunning=false;ndRender();
+  ndSay(ndCat.name+'をなでなでしよう！'+(ndPointsToday()?'（きょうの最高 '+ndPointsToday()+'/5）':''));
+  document.getElementById('ndStart').style.display='';
+  document.getElementById('nadeGame').classList.add('show');
+}
+function startNade(){
+  ndGauge=0;ndTimeLeft=30;ndRunning=true;ndRender();
+  document.getElementById('ndStart').style.display='none';
+  ndSay('ゆっくりなでるにゃ…🐾');
+  clearInterval(ndTimer);
+  ndTimer=setInterval(()=>{
+    ndTimeLeft-=0.1;
+    ndGauge=Math.max(0,ndGauge-0.03); // 放っておくと少しさめる
+    if(ndGauge>=100){endNade(true);return;}
+    if(ndTimeLeft<=0){endNade(false);return;}
+    ndRender();
+  },100);
+}
+function endNade(win){
+  clearInterval(ndTimer);ndTimer=null;ndRunning=false;ndDown=false;
+  ndRender();
+  document.getElementById('ndStart').style.display='';
+  document.getElementById('ndStart').textContent='🔁 もう一回';
+  const pts=ndScore(ndGauge);
+  const prev=ndPointsToday();
+  if(win)confetti();
+  if(pts>prev){
+    const add=pts-prev; // 今日の最高点との差分だけ配布
+    try{localStorage.setItem(ND_KEY,ndToday()+':'+pts);}catch(e){}
+    state.happy=Math.min(100,state.happy+add);
+    state.love=Math.min(100,state.love+add);
+    save();updateHouse();
+    ndSay((win?'ごろごろ…😻 大満足！ ':'時間切れにゃ！ ')+'ごきげん'+Math.round(ndGauge)+'点 → きぶん+'+add+'・なかよし+'+add+'（きょうの最高'+pts+'）');
+    catType(ndCat.name+'「'+(pts>=4?'ごろごろごろ…もっとなでてほしいにゃ💕':'なでなでありがとにゃ🐾')+'」',400,ndCat.name);
+  } else {
+    ndSay((win?'ごろごろ…😻 大満足！':'時間切れにゃ！')+'（'+pts+'点分・きょうの最高'+prev+'を超えるともらえるにゃ）');
+  }
+}
+function ndPoint(e){
+  if(!ndRunning)return;
+  const box=document.getElementById('nadeBox').getBoundingClientRect();
+  const x=e.clientX,y=e.clientY,t=performance.now();
+  if(!ndLast){ndLast={x,y,t};return;}
+  const dx=x-ndLast.x,dy=y-ndLast.y,dist=Math.sqrt(dx*dx+dy*dy),dt=Math.max(1,t-ndLast.t);
+  ndLast={x,y,t};
+  if(dist<1)return;
+  const rel=(y-box.top)/box.height;
+  const speed=dist/dt;
+  if(rel>0.72){
+    ndGauge-=dist*0.12;ndSay('そこはダメにゃ！😾');
+  } else if(speed>1.6){
+    ndGauge-=dist*0.06;ndSay('はやすぎにゃ！やさしく…😿');
+  } else {
+    const mult=rel<0.4?1.6:1;
+    ndGauge+=dist*0.045*mult;
+    ndSay(rel<0.4?'そこそこ…きもちいいにゃ💕':'ごろごろ…🐾');
+    if(Math.random()<0.15)spawnR(x,y,r(['💕','✨','🐾','💖','😻']));
+  }
+  ndGauge=Math.max(0,Math.min(100,ndGauge));
+  ndRender();
+  if(ndGauge>=100)endNade(true);
+}
+(function(){
+  const box=document.getElementById('nadeBox');
+  box.addEventListener('pointerdown',e=>{ndDown=true;ndLast={x:e.clientX,y:e.clientY,t:performance.now()};try{box.setPointerCapture(e.pointerId);}catch(_){}});
+  box.addEventListener('pointermove',e=>{if(ndDown)ndPoint(e);});
+  const up=()=>{ndDown=false;ndLast=null;};
+  box.addEventListener('pointerup',up);box.addEventListener('pointercancel',up);
+  document.getElementById('ndStart').addEventListener('click',startNade);
+  document.getElementById('ndClose').addEventListener('click',()=>{
+    clearInterval(ndTimer);ndTimer=null;ndRunning=false;ndDown=false;
+    document.getElementById('nadeGame').classList.remove('show');
+  });
+  document.getElementById('nadeBtn').addEventListener('click',openNade);
+})();
 document.getElementById('nin').addEventListener('keydown',e=>{if(e.key==='Enter')tryEnter();});
 
 // ══ RENAME ══
